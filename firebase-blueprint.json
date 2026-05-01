@@ -1,0 +1,25 @@
+{
+  "entities": {
+    "Expense": {
+      "title": "Expense",
+      "description": "Represents a single expenditure record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name or description of the expense (max 100 chars)." },
+        "amount": { "type": "number", "description": "The monetary value of the expense (must be positive)." },
+        "date": { "type": "string", "format": "date-time", "description": "The date when the expense occurred." },
+        "category": { "type": "string", "description": "The category of the expense (e.g., Food, Transport)." },
+        "userId": { "type": "string", "description": "The ID of the user who owns this record." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server-side creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server-side last update timestamp." }
+      },
+      "required": ["name", "amount", "date", "category", "userId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/expenses/{expenseId}": {
+      "schema": "Expense",
+      "description": "A collection of expense records secured by userId."
+    }
+  }
+}
