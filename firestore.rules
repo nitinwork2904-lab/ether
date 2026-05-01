@@ -16,7 +16,7 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() <= 128;
     }
 
     function incoming() {
@@ -27,49 +27,39 @@ service cloud.firestore {
       return resource.data;
     }
 
-    // Validation for creation
-    function isValidExpenseCreate(data) {
+    // Validation helper for Expense entity
+    function isValidExpense(data) {
       return data.keys().hasAll(['name', 'amount', 'date', 'category', 'userId', 'createdAt', 'updatedAt'])
         && data.keys().size() == 7
         && data.name is string && data.name.size() > 0 && data.name.size() <= 100
         && data.amount is number && data.amount > 0
-        && data.date is string && data.date.size() <= 32
-        && data.category is string && data.category.size() > 0 && data.category.size() <= 50
-        && data.userId == request.auth.uid
-        && data.createdAt == request.time
-        && data.updatedAt == request.time;
-    }
-
-    // Validation for updates
-    function isValidExpenseUpdate(data) {
-      return data.keys().hasAll(['name', 'amount', 'date', 'category', 'userId', 'createdAt', 'updatedAt'])
-        && data.keys().size() == 7
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
-        && data.amount is number && data.amount > 0
-        && data.date is string && data.date.size() <= 32
+        && data.date is string && data.date.size() <= 64
         && data.category is string && data.category.size() > 0 && data.category.size() <= 50
         && data.userId == request.auth.uid;
     }
 
     // --- Collections ---
     match /expenses/{expenseId} {
+      // Create
       allow create: if isSignedIn() 
         && isValidId(expenseId)
-        && isValidExpenseCreate(incoming());
+        && isValidExpense(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
 
-      allow get: if isOwner(existing().userId) && isValidId(expenseId);
-      
-      allow list: if isSignedIn() 
-        && resource.data.userId == request.auth.uid;
+      // Read
+      allow get: if isOwner(existing().userId);
+      allow list: if isSignedIn() && request.query.limit <= 500 && resource.data.userId == request.auth.uid;
 
+      // Update
       allow update: if isOwner(existing().userId)
-        && isValidId(expenseId)
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && isValidExpenseUpdate(incoming());
+        && isValidExpense(incoming());
       
-      allow delete: if isOwner(existing().userId) && isValidId(expenseId);
+      // Delete
+      allow delete: if isOwner(existing().userId);
     }
   }
 }

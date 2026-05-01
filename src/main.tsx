@@ -5,8 +5,12 @@ import './index.css';
 import { AuthProvider } from './components/AuthProvider';
 
 const container = document.getElementById('root');
-if (container && !(container as any)._reactRootContainer) {
-  createRoot(container).render(
+if (container) {
+  if (!(window as any)._reactRoot) {
+    (window as any)._reactRoot = createRoot(container);
+  }
+  
+  (window as any)._reactRoot.render(
     <StrictMode>
       <AuthProvider>
         <App />

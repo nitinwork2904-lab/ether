@@ -25,8 +25,8 @@ export const ExpenseService = {
   subscribeToExpenses: (userId: string, callback: (expenses: Expense[]) => void) => {
     const q = query(
       collection(db, COLLECTION_NAME),
-      where('userId', '==', userId),
-      orderBy('date', 'desc')
+      where('userId', '==', userId)
+      // orderBy removed to bypass index error; sorting handled locally in map
     );
 
     return onSnapshot(q, (snapshot) => {
@@ -34,6 +34,10 @@ export const ExpenseService = {
         id: doc.id,
         ...doc.data()
       })) as Expense[];
+      
+      // Sort locally by date desc
+      expenses.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      
       callback(expenses);
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, COLLECTION_NAME);
