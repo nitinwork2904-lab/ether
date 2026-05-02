@@ -3,17 +3,28 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Expense } from '../types';
 import { ExpenseService } from '../lib/expenseService';
 import { GlassCard } from './GlassCard';
-import { Trash2, Calendar, Tag, CreditCard } from 'lucide-react';
+import { Trash2, Calendar, Tag, CreditCard, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 
 export function ExpenseList({ expenses }: { expenses: Expense[] }) {
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
   const handleDelete = async (id: string) => {
-    if (window.confirm('Are you sure you want to delete this expense?')) {
+    setDeletingId(id);
+    try {
       await ExpenseService.deleteExpense(id);
+    } catch (err) {
+      console.error("Delete failed:", err);
+      // Fallback if the user needs to know why it failed
+      alert("Failed to delete expense. Please try again.");
+    } finally {
+      setDeletingId(null);
+      setConfirmDeleteId(null);
     }
   };
 
@@ -57,12 +68,38 @@ export function ExpenseList({ expenses }: { expenses: Expense[] }) {
               <span className="text-xl font-mono font-bold text-white">
                 ${expense.amount.toFixed(2)}
               </span>
-              <button
-                onClick={() => handleDelete(expense.id)}
-                className="opacity-0 group-hover:opacity-100 p-2 text-zinc-500 hover:text-red-400 transition-all bg-white/5 rounded-lg"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+              <div className="relative flex items-center">
+                {confirmDeleteId === expense.id ? (
+                  <div className="flex items-center gap-2 animate-in fade-in slide-in-from-right-2 duration-200">
+                    <button
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="text-xs font-medium text-zinc-500 hover:text-white transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      disabled={deletingId === expense.id}
+                      onClick={() => handleDelete(expense.id)}
+                      className="px-3 py-1 bg-red-500 text-white text-xs font-bold rounded-lg hover:bg-red-600 transition-colors shadow-lg shadow-red-500/20"
+                    >
+                      {deletingId === expense.id ? '...' : 'Confirm'}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    disabled={deletingId === expense.id}
+                    onClick={() => setConfirmDeleteId(expense.id)}
+                    className="p-2 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 transition-all bg-white/5 rounded-lg border border-white/5 hover:border-red-400/20 disabled:opacity-50"
+                    title="Delete Expense"
+                  >
+                    {deletingId === expense.id ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-4 h-4" />
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </GlassCard>
