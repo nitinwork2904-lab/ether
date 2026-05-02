@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useAuth } from './components/AuthProvider';
 import { signInWithGoogle, auth, signUpWithEmail, loginWithEmail, resetPassword } from './lib/firebase';
 import { ExpenseService } from './lib/expenseService';
@@ -13,7 +13,7 @@ import { ExpenseForm } from './components/ExpenseForm';
 import { ExpenseList } from './components/ExpenseList';
 import { StatsOverview } from './components/StatsOverview';
 import { GlassCard } from './components/GlassCard';
-import { LogOut, LayoutGrid, ListChecks, PlusCircle, ShieldCheck, Eye, EyeOff } from 'lucide-react';
+import { LogOut, LayoutGrid, ListChecks, PlusCircle, ShieldCheck, Eye, EyeOff, ArrowLeft, Calendar, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 export default function App() {
@@ -22,15 +22,128 @@ export default function App() {
   const [view, setView] = useState<'dashboard' | 'list'>('dashboard');
   const [showAddModal, setShowAddModal] = useState(false);
   
-  // Email Auth State
-  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'none'>('none');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  // Phone Auth State
+  const [authMode, setAuthMode] = useState<'phone' | 'otp' | 'name' | 'none'>('none');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [otp, setOtp] = useState('');
   const [name, setName] = useState('');
+  const [countryCode, setCountryCode] = useState('+91');
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+  const recaptchaRef = useRef<HTMLDivElement>(null);
+
+  const countryCodes = [
+    { code: '+1', name: 'USA/Canada' },
+    { code: '+7', name: 'Russia' },
+    { code: '+20', name: 'Egypt' },
+    { code: '+27', name: 'South Africa' },
+    { code: '+30', name: 'Greece' },
+    { code: '+31', name: 'Netherlands' },
+    { code: '+32', name: 'Belgium' },
+    { code: '+33', name: 'France' },
+    { code: '+34', name: 'Spain' },
+    { code: '+36', name: 'Hungary' },
+    { code: '+39', name: 'Italy' },
+    { code: '+40', name: 'Romania' },
+    { code: '+41', name: 'Switzerland' },
+    { code: '+43', name: 'Austria' },
+    { code: '+44', name: 'UK' },
+    { code: '+45', name: 'Denmark' },
+    { code: '+46', name: 'Sweden' },
+    { code: '+47', name: 'Norway' },
+    { code: '+48', name: 'Poland' },
+    { code: '+49', name: 'Germany' },
+    { code: '+51', name: 'Peru' },
+    { code: '+52', name: 'Mexico' },
+    { code: '+54', name: 'Argentina' },
+    { code: '+55', name: 'Brazil' },
+    { code: '+56', name: 'Chile' },
+    { code: '+57', name: 'Colombia' },
+    { code: '+58', name: 'Venezuela' },
+    { code: '+60', name: 'Malaysia' },
+    { code: '+61', name: 'Australia' },
+    { code: '+62', name: 'Indonesia' },
+    { code: '+63', name: 'Philippines' },
+    { code: '+64', name: 'New Zealand' },
+    { code: '+65', name: 'Singapore' },
+    { code: '+66', name: 'Thailand' },
+    { code: '+81', name: 'Japan' },
+    { code: '+82', name: 'South Korea' },
+    { code: '+84', name: 'Vietnam' },
+    { code: '+86', name: 'China' },
+    { code: '+90', name: 'Turkey' },
+    { code: '+91', name: 'India' },
+    { code: '+92', name: 'Pakistan' },
+    { code: '+93', name: 'Afghanistan' },
+    { code: '+94', name: 'Sri Lanka' },
+    { code: '+95', name: 'Myanmar' },
+    { code: '+98', name: 'Iran' },
+    { code: '+212', name: 'Morocco' },
+    { code: '+213', name: 'Algeria' },
+    { code: '+216', name: 'Tunisia' },
+    { code: '+218', name: 'Libya' },
+    { code: '+220', name: 'Gambia' },
+    { code: '+221', name: 'Senegal' },
+    { code: '+233', name: 'Ghana' },
+    { code: '+234', name: 'Nigeria' },
+    { code: '+254', name: 'Kenya' },
+    { code: '+255', name: 'Tanzania' },
+    { code: '+256', name: 'Uganda' },
+    { code: '+260', name: 'Zambia' },
+    { code: '+263', name: 'Zimbabwe' },
+    { code: '+351', name: 'Portugal' },
+    { code: '+353', name: 'Ireland' },
+    { code: '+358', name: 'Finland' },
+    { code: '+370', name: 'Lithuania' },
+    { code: '+371', name: 'Latvia' },
+    { code: '+372', name: 'Estonia' },
+    { code: '+380', name: 'Ukraine' },
+    { code: '+381', name: 'Serbia' },
+    { code: '+385', name: 'Croatia' },
+    { code: '+386', name: 'Slovenia' },
+    { code: '+387', name: 'Bosnia' },
+    { code: '+389', name: 'Macedonia' },
+    { code: '+420', name: 'Czech Republic' },
+    { code: '+421', name: 'Slovakia' },
+    { code: '+502', name: 'Guatemala' },
+    { code: '+503', name: 'El Salvador' },
+    { code: '+504', name: 'Honduras' },
+    { code: '+505', name: 'Nicaragua' },
+    { code: '+506', name: 'Costa Rica' },
+    { code: '+507', name: 'Panama' },
+    { code: '+593', name: 'Ecuador' },
+    { code: '+595', name: 'Paraguay' },
+    { code: '+598', name: 'Uruguay' },
+    { code: '+852', name: 'Hong Kong' },
+    { code: '+853', name: 'Macau' },
+    { code: '+855', name: 'Cambodia' },
+    { code: '+856', name: 'Laos' },
+    { code: '+880', name: 'Bangladesh' },
+    { code: '+886', name: 'Taiwan' },
+    { code: '+960', name: 'Maldives' },
+    { code: '+961', name: 'Lebanon' },
+    { code: '+962', name: 'Jordan' },
+    { code: '+963', name: 'Syria' },
+    { code: '+964', name: 'Iraq' },
+    { code: '+965', name: 'Kuwait' },
+    { code: '+966', name: 'Saudi Arabia' },
+    { code: '+967', name: 'Yemen' },
+    { code: '+968', name: 'Oman' },
+    { code: '+971', name: 'UAE' },
+    { code: '+972', name: 'Israel' },
+    { code: '+973', name: 'Bahrain' },
+    { code: '+974', name: 'Qatar' },
+    { code: '+975', name: 'Bhutan' },
+    { code: '+976', name: 'Mongolia' },
+    { code: '+977', name: 'Nepal' },
+    { code: '+992', name: 'Tajikistan' },
+    { code: '+993', name: 'Turkmenistan' },
+    { code: '+994', name: 'Azerbaijan' },
+    { code: '+995', name: 'Georgia' },
+    { code: '+996', name: 'Kyrgyzstan' },
+    { code: '+998', name: 'Uzbekistan' }
+  ];
 
   useEffect(() => {
     if (user) {
@@ -43,75 +156,77 @@ export default function App() {
     }
   }, [user]);
 
-  const handleEmailAuth = async (e: React.FormEvent) => {
+  // Handle reCAPTCHA setup
+  useEffect(() => {
+    if (!user && authMode === 'phone' && recaptchaRef.current) {
+      import('./lib/firebase').then(({ setupRecaptcha }) => {
+        setupRecaptcha(recaptchaRef.current!).catch(err => {
+          console.error("Recaptcha setup failed", err);
+          setAuthError("Failed to initialize security verification.");
+        });
+      });
+    }
+  }, [user, authMode]);
+
+  const handlePhoneSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
-    setSuccessMessage('');
     setAuthLoading(true);
+    setSuccessMessage('');
     try {
-      if (authMode === 'signup') {
-        if (!name.trim()) throw new Error('Full name is required for registration.');
-        if (password.length < 6) throw { code: 'auth/weak-password' };
-        await signUpWithEmail(email, password, name);
-      } else {
-        await loginWithEmail(email, password);
-      }
+      const fullPhoneNumber = `${countryCode}${phoneNumber}`;
+      const { loginWithPhone } = await import('./lib/firebase');
+      if (!recaptchaRef.current) throw new Error("Verification container missing.");
+      await loginWithPhone(fullPhoneNumber, recaptchaRef.current);
+      setAuthMode('otp');
+      setSuccessMessage('Verification code sent to your phone.');
     } catch (err: any) {
-      console.error("Auth error:", err);
-      let message = "";
-      const errorCode = err.code || "";
-      const rawMessage = err.message || "";
-
-      if (errorCode === 'auth/unauthorized-domain' || rawMessage.includes('auth/unauthorized-domain')) {
-        message = "This domain is not authorized. Please add the application URL to your Firebase Console under Authentication > Settings > Authorized Domains.";
-      } else if (errorCode === 'auth/operation-not-allowed' || rawMessage.includes('auth/operation-not-allowed')) {
-        message = "Email/Password sign-in is not enabled. Please enable it in the Firebase Console.";
-      } else if (errorCode === 'auth/invalid-credential' || errorCode === 'auth/wrong-password' || errorCode === 'auth/user-not-found' || rawMessage.includes('auth/invalid-credential')) {
-        message = authMode === 'signup' 
-          ? "The provided credentials could not be used. Please ensure your email is correct."
-          : "Invalid email or password. If you haven't registered yet, click 'Don't have an account?' below to Sign Up first.";
-      } else if (errorCode === 'auth/email-already-in-use' || rawMessage.includes('auth/email-already-in-use')) {
-        message = "This email is already registered. Please sign in instead.";
-      } else if (errorCode === 'auth/weak-password' || rawMessage.includes('auth/weak-password')) {
-        message = "Password is too weak. It must be at least 6 characters long.";
-      } else if (errorCode === 'auth/invalid-email' || rawMessage.includes('auth/invalid-email')) {
-        message = "Please enter a valid email address.";
-      } else if (errorCode === 'auth/too-many-requests' || rawMessage.includes('auth/too-many-requests')) {
-        message = "Too many attempts. Access has been temporarily disabled. Try again later.";
-      } else {
-        // Fallback for unknown errors, but try to make it readable
-        message = rawMessage.replace('Firebase: ', '').replace('Error ', '');
-      }
-      
-      setAuthError(message);
+      console.error("Phone auth error:", err);
+      setAuthError(err.message || 'Failed to send verification code.');
     } finally {
       setAuthLoading(false);
     }
   };
 
-  const handleResetPassword = async () => {
-    if (!email) {
-      setAuthError("Please enter your email address first.");
-      return;
-    }
-    setAuthLoading(true);
+  const handleOtpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setAuthError('');
-    setSuccessMessage('');
+    setAuthLoading(true);
     try {
-      await resetPassword(email);
-      setSuccessMessage("Password reset email sent! Please check your inbox.");
+      const { verifyCode } = await import('./lib/firebase');
+      const result = await verifyCode(otp);
+      if (!result.user.displayName) {
+        setAuthMode('name');
+      }
     } catch (err: any) {
-      setAuthError(err.message.includes('user-not-found') ? "No account found with this email." : err.message);
+      console.error("OTP verification error:", err);
+      setAuthError(err.message || 'Invalid or expired verification code.');
     } finally {
       setAuthLoading(false);
     }
   };
 
-  const toggleAuthMode = () => {
-    setAuthError('');
+  const handleNameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setAuthLoading(true);
+    try {
+      const { updateProfile } = await import('firebase/auth');
+      if (auth.currentUser) {
+        await updateProfile(auth.currentUser, { displayName: name });
+        window.location.reload(); // Quickest way to refresh AuthProvider's user object
+      }
+    } catch (err: any) {
+      setAuthError(err.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await auth.signOut();
+    setAuthMode('phone');
     setSuccessMessage('');
-    setShowPassword(false);
-    setAuthMode(authMode === 'signup' ? 'login' : 'signup');
   };
 
   if (loading) {
@@ -125,146 +240,70 @@ export default function App() {
     );
   }
 
-  if (!user) {
+  if (!user || (user && !user.displayName)) {
     return (
-      <div className="h-screen w-screen bg-[#020617] flex items-center justify-center overflow-hidden p-6">
-        <div className="absolute inset-0 opacity-20 pointer-events-none">
-          <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_50%_50%,#3b82f6_0%,transparent_50%)] blur-[120px]" />
-        </div>
-        
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-          className="z-10 text-center w-full max-w-md"
-        >
-          <div className="mb-6 inline-flex items-center justify-center p-3 rounded-2xl bg-blue-500/10 border border-blue-500/20 backdrop-blur-sm">
-            <ShieldCheck className="w-10 h-10 text-blue-400" />
-          </div>
-          <h1 className="text-5xl font-black text-white mb-2 tracking-tighter">ETHER</h1>
-          <p className="text-zinc-400 mb-8 text-sm font-light">
-            Secure 3D Expense Ecosystem
-          </p>
-          
-          <GlassCard className="text-left mb-6 relative overflow-hidden">
-            <AnimatePresence mode="wait">
-              {authMode === 'none' ? (
-                <motion.div 
-                  key="none"
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  className="space-y-4"
-                >
-                  <button
-                    disabled={authLoading}
-                    onClick={() => signInWithGoogle()}
-                    className="w-full py-3 bg-white text-black font-bold rounded-xl hover:bg-blue-50 transition-all shadow-xl active:scale-95 flex items-center justify-center gap-3 disabled:opacity-50"
-                  >
-                    {authLoading ? 'Redirecting...' : 'Continue with Google'}
-                  </button>
-                  
-                  <div className="relative">
-                    <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-white/10"></div></div>
-                    <div className="relative flex justify-center text-xs uppercase"><span className="bg-transparent px-2 text-zinc-500 font-mono">Or</span></div>
-                  </div>
-
-                  <button 
-                    onClick={() => setAuthMode('login')}
-                    className="w-full py-3 bg-white/5 border border-white/10 text-white font-medium rounded-xl hover:bg-white/10 transition-all"
-                  >
-                    Sign in with Email
-                  </button>
-                </motion.div>
-              ) : (
-                <motion.form 
-                  key="email-auth"
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  onSubmit={handleEmailAuth}
-                  className="space-y-4"
-                >
-                  <h2 className="text-xl font-bold text-white mb-4">
-                    {authMode === 'signup' ? 'Create Account' : 'Welcome Back'}
-                  </h2>
-
-                  {authError && <p className="text-red-400 text-xs bg-red-400/10 p-2 rounded border border-red-400/20">{authError}</p>}
-                  {successMessage && <p className="text-green-400 text-xs bg-green-400/10 p-2 rounded border border-green-400/20">{successMessage}</p>}
-
-                  {authMode === 'signup' && (
-                    <div>
-                      <label className="block text-[10px] text-zinc-500 uppercase tracking-widest mb-1">Full Name</label>
-                      <input 
-                        type="text" 
-                        value={name} 
-                        onChange={(e) => { setName(e.target.value); setAuthError(''); }}
-                        className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white outline-none focus:ring-1 focus:ring-blue-500" 
-                        required 
-                      />
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase tracking-widest mb-1">Email Address</label>
-                    <input 
-                      type="email" 
-                      value={email} 
-                      onChange={(e) => { setEmail(e.target.value); setAuthError(''); }}
-                      className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white outline-none focus:ring-1 focus:ring-blue-500" 
-                      required 
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase tracking-widest mb-1">Password</label>
-                    <div className="relative">
-                      <input 
-                        type={showPassword ? "text" : "password"} 
-                        value={password} 
-                        onChange={(e) => { setPassword(e.target.value); setAuthError(''); }}
-                        className="w-full bg-white/5 border border-white/10 rounded-lg p-2 pr-10 text-white outline-none focus:ring-1 focus:ring-blue-500" 
-                        required 
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors"
-                      >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                    {authMode === 'login' && (
-                      <div className="flex justify-end mt-1">
-                        <button 
-                          type="button" 
-                          onClick={handleResetPassword}
-                          className="text-[10px] text-blue-400 hover:underline"
-                        >
-                          Forgot Password?
+      <div className="h-screen w-screen bg-[#020617] text-slate-100 font-sans overflow-hidden">
+        <AnimatePresence mode="wait">
+          <motion.div 
+            key="login-page"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="relative h-screen w-screen flex flex-col items-center justify-center p-6"
+          >
+            <div className="absolute inset-0 opacity-20 pointer-events-none">
+              <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_50%_50%,#3b82f6_0%,transparent_50%)] blur-[120px]" />
+            </div>
+            
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="z-10 text-center w-full max-w-md"
+            >
+              <div className="mb-6 inline-flex items-center justify-center p-3 rounded-2xl bg-blue-500/10 border border-blue-500/20 backdrop-blur-sm">
+                <ShieldCheck className="w-10 h-10 text-blue-400" />
+              </div>
+              <h1 className="text-5xl font-black text-white mb-2 tracking-tighter uppercase italic">Ether</h1>
+              <p className="text-zinc-400 mb-8 text-sm font-light tracking-wide uppercase">Secure 3D Expense Ecosystem</p>
+              
+              <GlassCard className="text-left mb-6 relative overflow-hidden">
+                <AnimatePresence mode="wait">
+                  {authMode === 'none' && !user ? (
+                    <motion.div key="none" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-4">
+                      <button disabled={authLoading} onClick={() => signInWithGoogle()} className="w-full py-3 bg-white text-black font-bold rounded-xl hover:bg-blue-50 transition-all flex items-center justify-center gap-3">Continue with Google</button>
+                      <div className="relative my-4"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-white/10"></div></div><div className="relative flex justify-center text-xs uppercase"><span className="bg-[#020617] px-2 text-zinc-500">Or</span></div></div>
+                      <button onClick={() => setAuthMode('phone')} className="w-full py-3 bg-white/5 border border-white/10 text-white font-medium rounded-xl hover:bg-white/10 transition-all">Sign in with Phone</button>
+                    </motion.div>
+                  ) : (
+                      <motion.form key={authMode} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} onSubmit={authMode === 'phone' ? handlePhoneSubmit : authMode === 'otp' ? handleOtpSubmit : handleNameSubmit} className="space-y-4">
+                        <h2 className="text-xl font-bold text-white mb-4">
+                          {authMode === 'phone' ? 'Phone Verification' : authMode === 'otp' ? 'Verify OTP' : 'Complete Your Profile'}
+                        </h2>
+                        {authError && <p className="text-red-400 text-xs bg-red-400/10 p-2 rounded border border-red-400/20">{authError}</p>}
+                        {authMode === 'phone' ? (
+                          <div className="space-y-4">
+                            <select value={countryCode} onChange={(e) => setCountryCode(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white outline-none focus:ring-1 focus:ring-blue-500">
+                              {countryCodes.map((c) => (<option key={c.code + c.name} value={c.code} className="bg-[#020617] text-white">{c.name} ({c.code})</option>))}
+                            </select>
+                            <input type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="Phone Number" className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white outline-none" required />
+                            <div ref={recaptchaRef}></div>
+                          </div>
+                        ) : authMode === 'otp' ? (
+                          <input type="text" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="Verification Code" className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white text-center tracking-[1em] font-bold" maxLength={6} required />
+                        ) : (
+                          <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your Name" className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white" required />
+                        )}
+                        <button disabled={authLoading} className="w-full py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-500 transition-all disabled:opacity-50">
+                          {authLoading ? 'Processing...' : 'Continue'}
                         </button>
-                      </div>
+                        <button type="button" onClick={() => setAuthMode('none')} className="w-full text-xs text-zinc-500 hover:text-white pt-2">Go back</button>
+                      </motion.form>
                     )}
-                  </div>
-
-                  <button 
-                    disabled={authLoading}
-                    className="w-full py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-500 transition-all disabled:opacity-50"
-                  >
-                    {authLoading ? 'Processing...' : (authMode === 'signup' ? 'Sign Up' : 'Sign In')}
-                  </button>
-
-                  <div className="flex justify-between items-center text-xs text-zinc-500 pt-2">
-                    <button type="button" onClick={toggleAuthMode} className="hover:text-white underline">
-                      {authMode === 'signup' ? 'Already have an account?' : "Don't have an account?"}
-                    </button>
-                    <button type="button" onClick={() => { setAuthError(''); setSuccessMessage(''); setShowPassword(false); setAuthMode('none'); }} className="hover:text-white">Go back</button>
-                  </div>
-                </motion.form>
-              )}
-            </AnimatePresence>
-          </GlassCard>
-        </motion.div>
+                  </AnimatePresence>
+                </GlassCard>
+              </motion.div>
+            </motion.div>
+        </AnimatePresence>
       </div>
     );
   }
@@ -305,12 +344,12 @@ export default function App() {
             </div>
             
             <button
-              onClick={() => auth.signOut()}
-              className="p-3 text-zinc-500 hover:text-white transition-colors bg-white/5 rounded-xl border border-white/10"
-              title="Logout"
-            >
-              <LogOut className="w-5 h-5" />
-            </button>
+               onClick={handleLogout}
+               className="p-3 text-zinc-500 hover:text-white transition-colors bg-white/5 rounded-xl border border-white/10"
+               title="Logout"
+             >
+               <LogOut className="w-5 h-5" />
+             </button>
           </div>
         </header>
 

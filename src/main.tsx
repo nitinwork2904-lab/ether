@@ -7,16 +7,15 @@ import { AuthProvider } from './components/AuthProvider';
 const container = document.getElementById('root');
 
 if (container) {
-  // Check window to persist root across script re-executions in development
-  if (!(window as any)._root) {
-    (window as any)._root = createRoot(container);
+  if (!(window as any).__REACT_ROOT__) {
+    (window as any).__REACT_ROOT__ = createRoot(container);
   }
   
-  (window as any)._root.render(
+  (window as any).__REACT_ROOT__.render(
     <StrictMode>
       <AuthProvider>
         <App />
       </AuthProvider>
-    </StrictMode>,
+    </StrictMode>
   );
 }

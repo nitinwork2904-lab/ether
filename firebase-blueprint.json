@@ -20,6 +20,10 @@
     "/expenses/{expenseId}": {
       "schema": "Expense",
       "description": "A collection of expense records secured by userId."
+    },
+    "/phoneAccountRequests/{requestId}": {
+      "schema": "PhoneAccountRequest",
+      "description": "Collection of user requests for phone-based authentication."
     }
   }
 }

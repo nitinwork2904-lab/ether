@@ -11,7 +11,9 @@ import {
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword,
   updateProfile,
-  sendPasswordResetEmail 
+  sendPasswordResetEmail,
+  RecaptchaVerifier,
+  signInWithPhoneNumber
 } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -20,6 +22,47 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+
+// Store confirmationResult globally within this module
+let confirmationResult: any = null;
+
+export async function setupRecaptcha(container: HTMLElement) {
+  if ((window as any).recaptchaVerifier) {
+    try {
+      (window as any).recaptchaVerifier.clear();
+    } catch (e) {
+      console.warn("Error clearing old recaptcha", e);
+    }
+  }
+
+  try {
+    (window as any).recaptchaVerifier = new RecaptchaVerifier(auth, container, {
+      'size': 'invisible',
+      'callback': () => {
+        // reCAPTCHA solved
+      }
+    });
+    await (window as any).recaptchaVerifier.render();
+  } catch (error) {
+    console.error("Recaptcha initialization failed", error);
+    throw error;
+  }
+}
+
+export async function loginWithPhone(phoneNumber: string, container: HTMLElement) {
+  if (!(window as any).recaptchaVerifier) {
+    await setupRecaptcha(container);
+  }
+  const appVerifier = (window as any).recaptchaVerifier;
+  if (!appVerifier) throw new Error("Recaptcha not initialized. Please refresh and try again.");
+  confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
+  return confirmationResult;
+}
+
+export async function verifyCode(code: string) {
+  if (!confirmationResult) throw new Error("No pending verification found.");
+  return await confirmationResult.confirm(code);
+}
 
 export async function signInWithGoogle() {
   try {
