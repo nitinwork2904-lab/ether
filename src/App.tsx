@@ -5,7 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useAuth } from './components/AuthProvider';
-import { signInWithGoogle, auth, signUpWithEmail, loginWithEmail } from './lib/firebase';
+import { signInWithGoogle, auth, signUpWithEmail, loginWithEmail, resetPassword } from './lib/firebase';
 import { ExpenseService } from './lib/expenseService';
 import { Expense } from './types';
 import Background3D from './components/Background3D';
@@ -13,7 +13,7 @@ import { ExpenseForm } from './components/ExpenseForm';
 import { ExpenseList } from './components/ExpenseList';
 import { StatsOverview } from './components/StatsOverview';
 import { GlassCard } from './components/GlassCard';
-import { LogOut, LayoutGrid, ListChecks, PlusCircle, ShieldCheck } from 'lucide-react';
+import { LogOut, LayoutGrid, ListChecks, PlusCircle, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 export default function App() {
@@ -28,6 +28,9 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
 
   useEffect(() => {
     if (user) {
@@ -43,15 +46,72 @@ export default function App() {
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
+    setSuccessMessage('');
+    setAuthLoading(true);
     try {
       if (authMode === 'signup') {
+        if (!name.trim()) throw new Error('Full name is required for registration.');
+        if (password.length < 6) throw { code: 'auth/weak-password' };
         await signUpWithEmail(email, password, name);
       } else {
         await loginWithEmail(email, password);
       }
     } catch (err: any) {
-      setAuthError(err.message);
+      console.error("Auth error:", err);
+      let message = "";
+      const errorCode = err.code || "";
+      const rawMessage = err.message || "";
+
+      if (errorCode === 'auth/unauthorized-domain' || rawMessage.includes('auth/unauthorized-domain')) {
+        message = "This domain is not authorized. Please add the application URL to your Firebase Console under Authentication > Settings > Authorized Domains.";
+      } else if (errorCode === 'auth/operation-not-allowed' || rawMessage.includes('auth/operation-not-allowed')) {
+        message = "Email/Password sign-in is not enabled. Please enable it in the Firebase Console.";
+      } else if (errorCode === 'auth/invalid-credential' || errorCode === 'auth/wrong-password' || errorCode === 'auth/user-not-found' || rawMessage.includes('auth/invalid-credential')) {
+        message = authMode === 'signup' 
+          ? "The provided credentials could not be used. Please ensure your email is correct."
+          : "Invalid email or password. If you haven't registered yet, click 'Don't have an account?' below to Sign Up first.";
+      } else if (errorCode === 'auth/email-already-in-use' || rawMessage.includes('auth/email-already-in-use')) {
+        message = "This email is already registered. Please sign in instead.";
+      } else if (errorCode === 'auth/weak-password' || rawMessage.includes('auth/weak-password')) {
+        message = "Password is too weak. It must be at least 6 characters long.";
+      } else if (errorCode === 'auth/invalid-email' || rawMessage.includes('auth/invalid-email')) {
+        message = "Please enter a valid email address.";
+      } else if (errorCode === 'auth/too-many-requests' || rawMessage.includes('auth/too-many-requests')) {
+        message = "Too many attempts. Access has been temporarily disabled. Try again later.";
+      } else {
+        // Fallback for unknown errors, but try to make it readable
+        message = rawMessage.replace('Firebase: ', '').replace('Error ', '');
+      }
+      
+      setAuthError(message);
+    } finally {
+      setAuthLoading(false);
     }
+  };
+
+  const handleResetPassword = async () => {
+    if (!email) {
+      setAuthError("Please enter your email address first.");
+      return;
+    }
+    setAuthLoading(true);
+    setAuthError('');
+    setSuccessMessage('');
+    try {
+      await resetPassword(email);
+      setSuccessMessage("Password reset email sent! Please check your inbox.");
+    } catch (err: any) {
+      setAuthError(err.message.includes('user-not-found') ? "No account found with this email." : err.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const toggleAuthMode = () => {
+    setAuthError('');
+    setSuccessMessage('');
+    setShowPassword(false);
+    setAuthMode(authMode === 'signup' ? 'login' : 'signup');
   };
 
   if (loading) {
@@ -97,10 +157,11 @@ export default function App() {
                   className="space-y-4"
                 >
                   <button
+                    disabled={authLoading}
                     onClick={() => signInWithGoogle()}
-                    className="w-full py-3 bg-white text-black font-bold rounded-xl hover:bg-blue-50 transition-all shadow-xl active:scale-95 flex items-center justify-center gap-3"
+                    className="w-full py-3 bg-white text-black font-bold rounded-xl hover:bg-blue-50 transition-all shadow-xl active:scale-95 flex items-center justify-center gap-3 disabled:opacity-50"
                   >
-                    Continue with Google
+                    {authLoading ? 'Redirecting...' : 'Continue with Google'}
                   </button>
                   
                   <div className="relative">
@@ -129,6 +190,7 @@ export default function App() {
                   </h2>
 
                   {authError && <p className="text-red-400 text-xs bg-red-400/10 p-2 rounded border border-red-400/20">{authError}</p>}
+                  {successMessage && <p className="text-green-400 text-xs bg-green-400/10 p-2 rounded border border-green-400/20">{successMessage}</p>}
 
                   {authMode === 'signup' && (
                     <div>
@@ -136,7 +198,7 @@ export default function App() {
                       <input 
                         type="text" 
                         value={name} 
-                        onChange={(e) => setName(e.target.value)}
+                        onChange={(e) => { setName(e.target.value); setAuthError(''); }}
                         className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white outline-none focus:ring-1 focus:ring-blue-500" 
                         required 
                       />
@@ -148,7 +210,7 @@ export default function App() {
                     <input 
                       type="email" 
                       value={email} 
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => { setEmail(e.target.value); setAuthError(''); }}
                       className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white outline-none focus:ring-1 focus:ring-blue-500" 
                       required 
                     />
@@ -156,24 +218,47 @@ export default function App() {
 
                   <div>
                     <label className="block text-[10px] text-zinc-500 uppercase tracking-widest mb-1">Password</label>
-                    <input 
-                      type="password" 
-                      value={password} 
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white outline-none focus:ring-1 focus:ring-blue-500" 
-                      required 
-                    />
+                    <div className="relative">
+                      <input 
+                        type={showPassword ? "text" : "password"} 
+                        value={password} 
+                        onChange={(e) => { setPassword(e.target.value); setAuthError(''); }}
+                        className="w-full bg-white/5 border border-white/10 rounded-lg p-2 pr-10 text-white outline-none focus:ring-1 focus:ring-blue-500" 
+                        required 
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    {authMode === 'login' && (
+                      <div className="flex justify-end mt-1">
+                        <button 
+                          type="button" 
+                          onClick={handleResetPassword}
+                          className="text-[10px] text-blue-400 hover:underline"
+                        >
+                          Forgot Password?
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                  <button className="w-full py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-500 transition-all">
-                    {authMode === 'signup' ? 'Sign Up' : 'Sign In'}
+                  <button 
+                    disabled={authLoading}
+                    className="w-full py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-500 transition-all disabled:opacity-50"
+                  >
+                    {authLoading ? 'Processing...' : (authMode === 'signup' ? 'Sign Up' : 'Sign In')}
                   </button>
 
                   <div className="flex justify-between items-center text-xs text-zinc-500 pt-2">
-                    <button type="button" onClick={() => setAuthMode(authMode === 'signup' ? 'login' : 'signup')} className="hover:text-white underline">
+                    <button type="button" onClick={toggleAuthMode} className="hover:text-white underline">
                       {authMode === 'signup' ? 'Already have an account?' : "Don't have an account?"}
                     </button>
-                    <button type="button" onClick={() => setAuthMode('none')} className="hover:text-white">Go back</button>
+                    <button type="button" onClick={() => { setAuthError(''); setSuccessMessage(''); setShowPassword(false); setAuthMode('none'); }} className="hover:text-white">Go back</button>
                   </div>
                 </motion.form>
               )}
@@ -198,7 +283,7 @@ export default function App() {
               <span className="text-blue-400 text-xs font-bold uppercase tracking-[0.3em]">System Active</span>
             </motion.div>
             <h1 className="text-5xl font-black text-white tracking-tighter">Dashboard</h1>
-            <p className="text-zinc-500 mt-2 font-medium">Welcome back, <span className="text-zinc-300">{user.displayName}</span></p>
+            <p className="text-zinc-500 mt-2 font-medium">Welcome back, <span className="text-zinc-300">{user.displayName || user.email?.split('@')[0] || 'User'}</span></p>
           </div>
 
           <div className="flex items-center gap-4">

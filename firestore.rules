@@ -49,7 +49,7 @@ service cloud.firestore {
 
       // Read
       allow get: if isOwner(existing().userId);
-      allow list: if isSignedIn() && request.query.limit <= 500 && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && (request.query.limit == null || request.query.limit <= 500) && resource.data.userId == request.auth.uid;
 
       // Update
       allow update: if isOwner(existing().userId)

@@ -10,7 +10,8 @@ import {
   signInWithPopup, 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword,
-  updateProfile 
+  updateProfile,
+  sendPasswordResetEmail 
 } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -37,6 +38,10 @@ export async function signUpWithEmail(email: string, pass: string, name: string)
 
 export async function loginWithEmail(email: string, pass: string) {
   return await signInWithEmailAndPassword(auth, email, pass);
+}
+
+export async function resetPassword(email: string) {
+  return await sendPasswordResetEmail(auth, email);
 }
 
 export async function testConnection() {
