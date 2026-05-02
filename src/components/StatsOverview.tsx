@@ -34,7 +34,7 @@ export function StatsOverview({ expenses }: { expenses: Expense[] }) {
         <GlassCard delay={0.1} className="flex flex-col justify-center items-center py-10 border-blue-500/20 bg-blue-500/5">
           <TrendingUp className="w-8 h-8 text-blue-400 mb-2" />
           <span className="text-zinc-400 text-xs uppercase tracking-widest font-bold">Total Expenses</span>
-          <span className="text-4xl font-mono font-black text-white mt-2">${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+          <span className="text-4xl font-mono font-black text-white mt-2">₹{total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
         </GlassCard>
 
         <GlassCard delay={0.2} className="md:col-span-2">
@@ -81,7 +81,7 @@ export function StatsOverview({ expenses }: { expenses: Expense[] }) {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={barData}>
                 <XAxis dataKey="name" stroke="#52525b" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke="#52525b" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `$${value}`} />
+                <YAxis stroke="#52525b" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `₹${value}`} />
                 <Tooltip
                   cursor={{ fill: 'rgba(255,255,255,0.05)' }}
                   contentStyle={{ borderRadius: '12px', background: '#18181b', border: '1px solid rgba(255,255,255,0.1)', color: '#fff' }}

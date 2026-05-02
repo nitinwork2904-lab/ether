@@ -74,7 +74,7 @@ export function ExpenseForm({ onClose }: { onClose?: () => void }) {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-mono"
-              placeholder="0.00"
+              placeholder="₹ 0.00"
               required
             />
           </div>

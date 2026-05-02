@@ -50,7 +50,41 @@ export function ExpenseList({ expenses }: { expenses: Expense[] }) {
                 </span>
               </div>
               <div>
-                <h3 className="text-white font-medium text-lg">{expense.name}</h3>
+                <div className="flex items-center gap-3">
+                  <h3 className="text-white font-medium text-lg">{expense.name}</h3>
+                  <div className="relative flex items-center">
+                    {confirmDeleteId === expense.id ? (
+                      <div className="flex items-center gap-2 animate-in fade-in slide-in-from-left-2 duration-200">
+                        <button
+                          disabled={deletingId === expense.id}
+                          onClick={() => handleDelete(expense.id)}
+                          className="px-2 py-0.5 bg-red-500 text-white text-[10px] font-bold rounded-md hover:bg-red-600 transition-colors shadow-lg shadow-red-500/20"
+                        >
+                          {deletingId === expense.id ? '...' : 'Confirm'}
+                        </button>
+                        <button
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="text-[10px] font-medium text-zinc-500 hover:text-white transition-colors uppercase tracking-wider"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        disabled={deletingId === expense.id}
+                        onClick={() => setConfirmDeleteId(expense.id)}
+                        className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 transition-all rounded-md opacity-0 group-hover:opacity-100 disabled:opacity-50"
+                        title="Delete Expense"
+                      >
+                        {deletingId === expense.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <div className="flex items-center gap-3 mt-1">
                   <span className="flex items-center gap-1 text-xs text-zinc-500">
                     <Tag className="w-3 h-3" />
@@ -66,40 +100,8 @@ export function ExpenseList({ expenses }: { expenses: Expense[] }) {
             
             <div className="flex items-center gap-6">
               <span className="text-xl font-mono font-bold text-white">
-                ${expense.amount.toFixed(2)}
+                ₹{expense.amount.toFixed(2)}
               </span>
-              <div className="relative flex items-center">
-                {confirmDeleteId === expense.id ? (
-                  <div className="flex items-center gap-2 animate-in fade-in slide-in-from-right-2 duration-200">
-                    <button
-                      onClick={() => setConfirmDeleteId(null)}
-                      className="text-xs font-medium text-zinc-500 hover:text-white transition-colors"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      disabled={deletingId === expense.id}
-                      onClick={() => handleDelete(expense.id)}
-                      className="px-3 py-1 bg-red-500 text-white text-xs font-bold rounded-lg hover:bg-red-600 transition-colors shadow-lg shadow-red-500/20"
-                    >
-                      {deletingId === expense.id ? '...' : 'Confirm'}
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    disabled={deletingId === expense.id}
-                    onClick={() => setConfirmDeleteId(expense.id)}
-                    className="p-2 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 transition-all bg-white/5 rounded-lg border border-white/5 hover:border-red-400/20 disabled:opacity-50"
-                    title="Delete Expense"
-                  >
-                    {deletingId === expense.id ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="w-4 h-4" />
-                    )}
-                  </button>
-                )}
-              </div>
             </div>
           </div>
         </GlassCard>
