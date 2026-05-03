@@ -5,7 +5,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import { useAuth } from './components/AuthProvider';
-import { signInWithGoogle, auth, signUpWithEmail, loginWithEmail, resetPassword } from './lib/firebase';
+import { auth, signUpWithEmail, loginWithEmail, resetPassword } from './lib/firebase';
 import { ExpenseService } from './lib/expenseService';
 import { Expense } from './types';
 import Background3D from './components/Background3D';
@@ -23,7 +23,7 @@ export default function App() {
   const [showAddModal, setShowAddModal] = useState(false);
   
   // Phone Auth State
-  const [authMode, setAuthMode] = useState<'phone' | 'otp' | 'name' | 'none'>('none');
+  const [authMode, setAuthMode] = useState<'phone' | 'otp' | 'name' | 'none' | 'contact'>('phone');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState('');
   const [name, setName] = useState('');
@@ -225,8 +225,14 @@ export default function App() {
 
   const handleLogout = async () => {
     await auth.signOut();
+    // Reset all auth state
     setAuthMode('phone');
+    setPhoneNumber('');
+    setOtp('');
+    setName('');
+    setAuthError('');
     setSuccessMessage('');
+    setAuthLoading(false);
   };
 
   if (loading) {
@@ -268,38 +274,67 @@ export default function App() {
               
               <GlassCard className="text-left mb-6 relative overflow-hidden">
                 <AnimatePresence mode="wait">
-                  {authMode === 'none' && !user ? (
-                    <motion.div key="none" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-4">
-                      <button disabled={authLoading} onClick={() => signInWithGoogle()} className="w-full py-3 bg-white text-black font-bold rounded-xl hover:bg-blue-50 transition-all flex items-center justify-center gap-3">Continue with Google</button>
-                      <div className="relative my-4"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-white/10"></div></div><div className="relative flex justify-center text-xs uppercase"><span className="bg-[#020617] px-2 text-zinc-500">Or</span></div></div>
-                      <button onClick={() => setAuthMode('phone')} className="w-full py-3 bg-white/5 border border-white/10 text-white font-medium rounded-xl hover:bg-white/10 transition-all">Sign in with Phone</button>
-                    </motion.div>
-                  ) : (
-                      <motion.form key={authMode} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} onSubmit={authMode === 'phone' ? handlePhoneSubmit : authMode === 'otp' ? handleOtpSubmit : handleNameSubmit} className="space-y-4">
-                        <h2 className="text-xl font-bold text-white mb-4">
-                          {authMode === 'phone' ? 'Phone Verification' : authMode === 'otp' ? 'Verify OTP' : 'Complete Your Profile'}
-                        </h2>
-                        {authError && <p className="text-red-400 text-xs bg-red-400/10 p-2 rounded border border-red-400/20">{authError}</p>}
-                        {authMode === 'phone' ? (
-                          <div className="space-y-4">
-                            <select value={countryCode} onChange={(e) => setCountryCode(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white outline-none focus:ring-1 focus:ring-blue-500">
-                              {countryCodes.map((c) => (<option key={c.code + c.name} value={c.code} className="bg-[#020617] text-white">{c.name} ({c.code})</option>))}
-                            </select>
-                            <input type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="Phone Number" className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white outline-none" required />
-                            <div ref={recaptchaRef}></div>
-                          </div>
-                        ) : authMode === 'otp' ? (
-                          <input type="text" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="Verification Code" className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white text-center tracking-[1em] font-bold" maxLength={6} required />
-                        ) : (
-                          <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your Name" className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white" required />
-                        )}
+                  <motion.form key={authMode} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} onSubmit={authMode === 'phone' ? handlePhoneSubmit : authMode === 'otp' ? handleOtpSubmit : handleNameSubmit} className="space-y-4">
+                    <h2 className="text-xl font-bold text-white mb-4">
+                      {authMode === 'phone' ? 'Phone Verification' : authMode === 'otp' ? 'Verify OTP' : authMode === 'contact' ? 'Request Account' : 'Complete Your Profile'}
+                    </h2>
+                    {authError && <p className="text-red-400 text-xs bg-red-400/10 p-2 rounded border border-red-400/20">{authError}</p>}
+                    
+                    {authMode === 'phone' && (
+                      <div className="space-y-4">
+                        <select value={countryCode} onChange={(e) => setCountryCode(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white outline-none focus:ring-1 focus:ring-blue-500">
+                          {countryCodes.map((c) => (<option key={c.code + c.name} value={c.code} className="bg-[#020617] text-white">{c.name} ({c.code})</option>))}
+                        </select>
+                        <input type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="Phone Number" className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white outline-none" required />
+                        <div ref={recaptchaRef}></div>
                         <button disabled={authLoading} className="w-full py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-500 transition-all disabled:opacity-50">
                           {authLoading ? 'Processing...' : 'Continue'}
                         </button>
-                        <button type="button" onClick={() => setAuthMode('none')} className="w-full text-xs text-zinc-500 hover:text-white pt-2">Go back</button>
-                      </motion.form>
+                        <button type="button" onClick={() => setAuthMode('contact')} className="w-full text-xs text-zinc-500 hover:text-white pt-2 text-center">Need an account?</button>
+                      </div>
                     )}
-                  </AnimatePresence>
+
+                    {authMode === 'otp' && (
+                      <div className="space-y-4">
+                        <input type="text" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="Verification Code" className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white text-center tracking-[1em] font-bold" maxLength={6} required />
+                        <button disabled={authLoading} className="w-full py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-500 transition-all disabled:opacity-50">
+                          {authLoading ? 'Processing...' : 'Continue'}
+                        </button>
+                        <button type="button" onClick={() => setAuthMode('phone')} className="w-full text-xs text-zinc-500 hover:text-white pt-2 text-center">Change phone number</button>
+                      </div>
+                    )}
+
+                    {authMode === 'contact' && (
+                      <div className="space-y-6 py-4">
+                        <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-xl space-y-4">
+                          <p className="text-sm text-zinc-300 leading-relaxed text-center">
+                            Contact us for your personal account activation and system access.
+                          </p>
+                          <div className="space-y-3">
+                            <div className="flex flex-col items-center">
+                              <span className="text-[10px] text-zinc-500 uppercase tracking-widest mb-1">Phone</span>
+                              <a href="tel:+916265614547" className="text-white font-mono font-bold hover:text-blue-400 transition-colors">+91 6265614547</a>
+                            </div>
+                            <div className="flex flex-col items-center">
+                              <span className="text-[10px] text-zinc-500 uppercase tracking-widest mb-1">Email</span>
+                              <a href="mailto:nitin12345nkp@gmail.com" className="text-white font-mono font-bold hover:text-blue-400 transition-colors">nitin12345nkp@gmail.com</a>
+                            </div>
+                          </div>
+                        </div>
+                        <button type="button" onClick={() => setAuthMode('phone')} className="w-full py-3 bg-white/5 border border-white/10 text-white font-medium rounded-xl hover:bg-white/10 transition-all">Back to Login</button>
+                      </div>
+                    )}
+
+                    {authMode === 'name' && (
+                      <div className="space-y-4">
+                        <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your Name" className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white" required />
+                        <button disabled={authLoading} className="w-full py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-500 transition-all disabled:opacity-50">
+                          {authLoading ? 'Processing...' : 'Continue'}
+                        </button>
+                      </div>
+                    )}
+                  </motion.form>
+                </AnimatePresence>
                 </GlassCard>
               </motion.div>
             </motion.div>
