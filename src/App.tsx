@@ -282,6 +282,11 @@ export default function App() {
                     
                     {authMode === 'phone' && (
                       <div className="space-y-4">
+                        <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg mb-2">
+                          <p className="text-[10px] text-amber-200/70 leading-relaxed text-center font-medium">
+                            DISCLAIMER: If you have an account given by the team, then only use phone verification. If you don't have authorization from the team, then use the "Need an account?" button.
+                          </p>
+                        </div>
                         <select value={countryCode} onChange={(e) => setCountryCode(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white outline-none focus:ring-1 focus:ring-blue-500">
                           {countryCodes.map((c) => (<option key={c.code + c.name} value={c.code} className="bg-[#020617] text-white">{c.name} ({c.code})</option>))}
                         </select>
